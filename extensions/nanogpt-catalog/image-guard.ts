@@ -24,12 +24,40 @@
 import { resizeImage } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
+  DEFAULT_IMAGE_RESIZE,
   MIN_IMAGE_BUDGET_BYTES,
   PER_IMAGE_FLOOR_BYTES,
   PROVIDER_MAX_REQUEST_BYTES,
   SAFETY_MARGIN_BYTES,
   isNanoGptModel,
 } from "./config.js";
+
+/** Resize profile: the shared NanoGPT defaults, overridden by the model's own limits. */
+export interface ResizeProfile {
+  maxWidth?: number;
+  maxHeight?: number;
+  maxBytes: number;
+  jpegQuality?: number;
+}
+
+/**
+ * Resolve the resize profile for a model. The model's `inputLimits.images.resize`
+ * is the same knob pi-ai reads for its own preprocessing, so honoring it here
+ * keeps one policy for both paths.
+ */
+export function resizeProfileFor(model: unknown, maxBytes: number): ResizeProfile {
+  const override = (
+    model as { inputLimits?: { images?: { resize?: Partial<ResizeProfile> } } } | undefined
+  )?.inputLimits?.images?.resize;
+  return { ...DEFAULT_IMAGE_RESIZE, ...override, maxBytes };
+}
+
+/** Whole-request byte cap: the model's declared cap wins, else the measured NanoGPT cap. */
+export function requestCapFor(model: unknown): number {
+  const declared = (model as { inputLimits?: { maxRequestBytes?: number } } | undefined)
+    ?.inputLimits?.maxRequestBytes;
+  return typeof declared === "number" ? declared : PROVIDER_MAX_REQUEST_BYTES;
+}
 
 export const OMITTED_PLACEHOLDER =
   "[Image omitted: only the most recent image(s) are sent; older images were dropped to keep the request under the provider's size limit.]";
@@ -82,19 +110,14 @@ export const resizeCache = new Map<string, { data: string; mimeType: string } | 
 
 export async function shrinkImage(
   block: ImageBlock,
-  maxBytes: number,
+  profile: ResizeProfile,
 ): Promise<{ data: string; mimeType: string } | null> {
-  const key = `${block.mimeType}:${block.data.length}:${block.data.slice(0, 64)}:${maxBytes}`;
+  const key = `${block.mimeType}:${block.data.length}:${block.data.slice(0, 64)}:${profile.maxWidth}x${profile.maxHeight}:${profile.jpegQuality}:${profile.maxBytes}`;
   if (resizeCache.has(key)) return resizeCache.get(key) ?? null;
   let result: { data: string; mimeType: string } | null = null;
   try {
     const bytes = new Uint8Array(Buffer.from(block.data, "base64"));
-    const resized = await resizeImage(bytes, block.mimeType, {
-      maxWidth: 2000,
-      maxHeight: 2000,
-      maxBytes,
-      jpegQuality: 80,
-    });
+    const resized = await resizeImage(bytes, block.mimeType, profile);
     if (resized) result = { data: resized.data, mimeType: resized.mimeType };
   } catch {
     result = null;
@@ -133,7 +156,7 @@ export default function imageRequestGuard(pi: ExtensionAPI) {
     }
     const target = Math.max(
       MIN_IMAGE_BUDGET_BYTES,
-      PROVIDER_MAX_REQUEST_BYTES - SAFETY_MARGIN_BYTES - Math.max(0, nonImageBytes),
+      requestCapFor(ctx.model) - SAFETY_MARGIN_BYTES - Math.max(0, nonImageBytes),
     );
     if (totalImageBytes <= target) return;
 
@@ -164,7 +187,7 @@ export default function imageRequestGuard(pi: ExtensionAPI) {
       const replacements = new Map<ImageBlock, unknown>();
       for (const block of newestImages) {
         if (block.data.length <= perImageBudget) continue;
-        const shrunk = await shrinkImage(block, perImageBudget);
+        const shrunk = await shrinkImage(block, resizeProfileFor(ctx.model, perImageBudget));
         replacements.set(
           block,
           shrunk
