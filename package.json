@@ -1,0 +1,16 @@
+{
+  "name": "pi-nanogpt",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NanoGPT provider for pi: catalog-backed models, routing-suffix configuration, diagnostic recovery, and the request-size image guard.",
+  "type": "module",
+  "keywords": [
+    "pi-extension",
+    "pi-package",
+    "nanogpt"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  }
+}
