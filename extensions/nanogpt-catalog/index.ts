@@ -53,6 +53,8 @@ import {
 	type SessionEntryLike,
 } from "./fix-this.js";
 import registerImageGuard from "./image-guard.js";
+import { clampContinuationLimit } from "./stop-gate.js";
+import registerStopGuard from "./stop-guard.js";
 import {
 	applyDeepseekCompat,
 	dedupeById,
@@ -340,6 +342,9 @@ export default function (pi: ExtensionAPI) {
 					`Default suffix: ${config.defaultSuffix || "(none)"}`,
 					`Service tier: ${config.serviceTier}`,
 					`DeepSeek compat: ${config.deepseekCompat ? "on" : "off"}`,
+					`Stop guard: ${config.stopGuard.enabled ? "on" : "off"}`,
+					`Stop guard decider: ${config.stopGuard.model}`,
+					`Stop guard limit: ${config.stopGuard.maxContinuations}`,
 					`Per-model suffixes (${Object.keys(config.modelSuffixes).length})`,
 					`Provider overrides (${Object.keys(config.modelProviderSuffixes).length})`,
 					`Per-model service tiers (${Object.keys(config.modelServiceTiers).length})`,
@@ -369,6 +374,22 @@ export default function (pi: ExtensionAPI) {
 				} else if (choice.startsWith("DeepSeek compat:")) {
 					config.deepseekCompat = !config.deepseekCompat;
 					await save(`deepseekCompat: ${config.deepseekCompat ? "on" : "off"}`);
+				} else if (choice.startsWith("Stop guard:")) {
+					config.stopGuard.enabled = !config.stopGuard.enabled;
+					await save(`stopGuard.enabled: ${config.stopGuard.enabled ? "on" : "off"}`);
+				} else if (choice.startsWith("Stop guard decider:")) {
+					const value = await ctx.ui.input("Stop guard decider model", config.stopGuard.model);
+					if (value === undefined || !value.trim()) continue;
+					config.stopGuard.model = value.trim();
+					await save(`stopGuard.model: ${config.stopGuard.model}`);
+				} else if (choice.startsWith("Stop guard limit:")) {
+					const value = await ctx.ui.input(
+						"Stop guard continuation limit (1-500)",
+						String(config.stopGuard.maxContinuations),
+					);
+					if (value === undefined) continue;
+					config.stopGuard.maxContinuations = clampContinuationLimit(Number(value.trim()));
+					await save(`stopGuard.maxContinuations: ${config.stopGuard.maxContinuations}`);
 				} else if (choice.startsWith("Per-model suffixes")) {
 					config.modelSuffixes = await editStringMap(
 						ctx,
@@ -461,7 +482,9 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
-	// Registered last, so the byte-adding hooks above run before it drops or
-	// resizes image blocks.
+	// The stop guard reads the settled run only, so its position here does not
+	// matter. The image guard stays last, so the byte-adding hooks above run
+	// before it drops or resizes image blocks.
+	registerStopGuard(pi);
 	registerImageGuard(pi);
 }
