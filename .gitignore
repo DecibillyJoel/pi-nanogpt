@@ -2,7 +2,3 @@ node_modules/
 *.log
 .DS_Store
 .nanogpt-last-applied.json
-
-# Local planning documents stay out of the repo.
-docs/superpowers/
-docs/plans/
