@@ -6,6 +6,7 @@ import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_MAX_CONTINUATIONS, clampContinuationLimit } from "./stop-gate.js";
 
 export const PROVIDER = "nanogpt";
 export const CATALOG_URL = "https://api.nano-gpt.com/api/v1/models?detailed=true";
@@ -65,6 +66,29 @@ export const DEFAULT_PROVIDER_SUFFIXES = [":autoloops", ":cerebras"];
 /** The number of rows a searchable list shows at once before it scrolls. */
 export const LIST_VISIBLE_ROWS = 12;
 
+/** Settings for the stop guard. */
+export interface StopGuardConfig {
+	enabled: boolean;
+	model: string;
+	maxContinuations: number;
+}
+
+export const DEFAULT_STOP_GUARD: StopGuardConfig = {
+	enabled: true,
+	model: "typesafe/jev-latest",
+	maxContinuations: DEFAULT_MAX_CONTINUATIONS,
+};
+
+/** Read a stop-guard block, falling back field by field. */
+export function normalizeStopGuard(raw: unknown): StopGuardConfig {
+	const value = (raw ?? {}) as Partial<Record<keyof StopGuardConfig, unknown>>;
+	return {
+		enabled: typeof value.enabled === "boolean" ? value.enabled : DEFAULT_STOP_GUARD.enabled,
+		model: typeof value.model === "string" && value.model.trim() ? value.model.trim() : DEFAULT_STOP_GUARD.model,
+		maxContinuations: clampContinuationLimit(value.maxContinuations),
+	};
+}
+
 export interface CatalogConfig {
 	defaultSuffix: string;
 	serviceTier: ServiceTier;
@@ -75,6 +99,7 @@ export interface CatalogConfig {
 	/** Seed of known provider suffixes, used only to strip ids. */
 	providerSuffixes: string[];
 	deepseekCompat: boolean;
+	stopGuard: StopGuardConfig;
 }
 
 export const DEFAULT_CONFIG: CatalogConfig = {
@@ -85,6 +110,7 @@ export const DEFAULT_CONFIG: CatalogConfig = {
 	modelProviderSuffixes: {},
 	providerSuffixes: [...DEFAULT_PROVIDER_SUFFIXES],
 	deepseekCompat: true,
+	stopGuard: { ...DEFAULT_STOP_GUARD },
 };
 
 // Documented NanoGPT routing suffixes (https://docs.nano-gpt.com/api-reference/miscellaneous/model-suffixes)
@@ -208,6 +234,7 @@ export function normalizeConfig(raw: unknown): CatalogConfig {
 			: [...DEFAULT_PROVIDER_SUFFIXES],
 		deepseekCompat:
 			typeof obj.deepseekCompat === "boolean" ? obj.deepseekCompat : DEFAULT_CONFIG.deepseekCompat,
+		stopGuard: normalizeStopGuard(obj.stopGuard),
 	};
 }
 
@@ -240,6 +267,7 @@ export async function saveConfig(config: CatalogConfig): Promise<void> {
 		serviceTier: config.serviceTier,
 		providerSuffixes: config.providerSuffixes,
 		deepseekCompat: config.deepseekCompat,
+		stopGuard: config.stopGuard,
 	};
 	if (Object.keys(config.modelSuffixes).length > 0) cleaned.modelSuffixes = config.modelSuffixes;
 	if (Object.keys(config.modelServiceTiers).length > 0) cleaned.modelServiceTiers = config.modelServiceTiers;
@@ -399,6 +427,9 @@ export function describeConfig(config: CatalogConfig): string {
 	if (config.providerSuffixes.length > 0) {
 		lines.push(`providerSuffixes (strip seed): ${JSON.stringify(config.providerSuffixes)}`);
 	}
+	lines.push(
+		`Stop guard: ${config.stopGuard.enabled ? "on" : "off"} (decider ${config.stopGuard.model}, limit ${config.stopGuard.maxContinuations})`,
+	);
 	return lines.join("\n");
 }
 
