@@ -34,11 +34,44 @@ The extension reads and writes the `nanogpt` key in `~/.pi/agent/settings.json`.
 | `providerSuffixes` | Provider suffixes to try, in order. |
 | `modelProviderSuffixes` | Per-model provider suffix list. |
 | `deepseekCompat` | Rewrites DeepSeek reasoning efforts to the values the model accepts. |
+| `stopGuard` | Settings for the stop guard. See [Stop guard](#stop-guard). |
 
 ## Commands
 
 - `/nanogpt` opens the configuration menu. Use it to pick models, set suffixes, and set service tiers.
 - `/nanogpt-fix-this` asks the model to diagnose the last failed turn. The extension moves the trigger to the end of the user message.
+
+## Stop guard
+
+The stop guard continues a run that ends on plain text before the task is complete.
+It asks a decision model whether the stop was intended. An intended stop ends the run.
+An unintended stop requests one more turn.
+
+The extension sends one POST to `https://api.nano-gpt.com/api/v1/decisions` for each text stop without `✅`. The call costs money. The guard fails closed: an error, a missing key, or a timeout ends the run.
+
+```json
+"stopGuard": {
+  "enabled": true,
+  "model": "typesafe/jev-latest",
+  "maxContinuations": 50
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `enabled` | Turns the guard on or off. |
+| `model` | The decision model. |
+| `maxContinuations` | The most continuations in one user turn. Default 50. Range 1 to 500. A value outside the range is clamped to it. |
+
+The `/nanogpt` menu has three rows for these settings:
+
+- `Stop guard: on|off` toggles the guard.
+- `Stop guard decider: <model>` sets the decision model.
+- `Stop guard limit: <n>` sets the continuation limit.
+
+When the guard is on, the extension adds one line to the system prompt. It tells the model to end a finished turn with `✅` and never send `✅` while work remains. A message with `✅` ends the run with no decision call. A new user turn resets the count.
+
+The guard applies to the `nanogpt` provider only.
 
 ## Model catalog
 
