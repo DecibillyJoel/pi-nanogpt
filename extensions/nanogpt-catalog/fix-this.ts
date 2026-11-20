@@ -2,6 +2,9 @@
  * /nanogpt-fix-this: ask nano-gpt for a diagnostic capture of the failed turn.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { assistantText } from "./stop-gate.js";
+
+export { assistantText };
 
 // ---------------------------------------------------------------------------
 
@@ -72,18 +75,6 @@ export function findFixThisAckInText(content: unknown): FixThisAck | undefined {
 	return undefined;
 }
 
-/** Concatenated text blocks of an assistant message, for reply sniffing. */
-export function assistantText(content: unknown): string {
-	if (!Array.isArray(content)) return "";
-	let text = "";
-	for (const block of content) {
-		if (!block || typeof block !== "object") continue;
-		const value = (block as { text?: unknown }).text;
-		if (typeof value === "string") text += `${value}\n`;
-	}
-	return text;
-}
-
 export interface SessionEntryLike {
 	type?: string;
 	message?: unknown;
@@ -94,6 +85,7 @@ export interface AssistantMessageLike {
 	stopReason?: string;
 	rawStopReason?: string;
 	errorMessage?: string;
+	content?: unknown;
 }
 
 /** The most recent assistant message on the active branch, if there is one. */
