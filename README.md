@@ -13,10 +13,10 @@ The catalog extension calls the image guard. You install one path only.
 
 ## Install
 
-Copy or link this package into the pi extension search path, or install it by path:
+Copy or link this package into the pi extension search path, or install it from GitHub:
 
 ```sh
-pi install /home/user/Projects/GitHub/pi-nanogpt
+pi install git:github.com/DecibillyJoel/pi-nanogpt
 ```
 
 pi loads `extensions/*.ts` and `extensions/<name>/index.ts` from a package.
@@ -90,10 +90,11 @@ The refresh writes `.nanogpt-last-applied.json` in the agent directory. A settin
 
 No build step. The files are plain TypeScript sources that pi loads directly.
 
-Typecheck against the installed pi types:
+Typecheck against the pi types that the dev dependencies install:
 
 ```sh
-node /home/user/Projects/GitHub/pi-paster/node_modules/typescript/lib/tsc.js -p .
+npm install
+npm run typecheck
 ```
 
-The local `tsconfig.json` maps the pi packages to the installed declaration files. Change those paths when pi moves.
+`npm install` fetches the pi packages that `tsconfig.json` needs to resolve the types.
