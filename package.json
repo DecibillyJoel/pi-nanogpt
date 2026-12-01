@@ -6,6 +6,7 @@
   "description": "NanoGPT provider for pi: catalog-backed models, routing-suffix configuration, diagnostic recovery, and the request-size image guard.",
   "type": "module",
   "scripts": {
+    "test": "node --test test/",
     "typecheck": "tsc -p ."
   },
   "keywords": [
