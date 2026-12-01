@@ -1,25 +1,40 @@
 # pi-nanogpt
 
-NanoGPT provider for pi, plus the request-size guard for images.
+A NanoGPT provider for the pi coding agent, plus an image guard that keeps requests under the NanoGPT byte limit.
 
-## Extensions
+## What it does
 
-| Extension | Path | Purpose |
+The package adds two extensions:
+
+| Extension | Path | What it does |
 | --- | --- | --- |
-| NanoGPT catalog | `extensions/nanogpt-catalog/index.ts` | Registers the `nanogpt` provider. Fetches the model catalog. Applies routing suffixes and service tiers. Repairs stop reasons. |
+| NanoGPT catalog | `extensions/nanogpt-catalog/index.ts` | Registers the `nanogpt` provider, fetches the model catalog, applies routing suffixes and service tiers, and repairs stop reasons. |
 | Image guard | `extensions/nanogpt-catalog/image-guard.ts` | Drops or shrinks images before a request exceeds the NanoGPT byte cap. |
 
-The catalog extension calls the image guard. You install one path only.
+The catalog extension calls the image guard, so you install one path only.
+
+With this package you can:
+
+- Use any NanoGPT model from pi without editing `models.json`.
+- Pick a routing suffix or a service tier per model.
+- Keep a long run going when the model stops early.
 
 ## Install
-
-Copy or link this package into the pi extension search path, or install it from GitHub:
 
 ```sh
 pi install git:github.com/DecibillyJoel/pi-nanogpt
 ```
 
-pi loads `extensions/*.ts` and `extensions/<name>/index.ts` from a package.
+pi loads `extensions/*.ts` and `extensions/<name>/index.ts` from a package. To install by hand instead, copy or link this repository into the pi extension search path.
+
+## Use
+
+Start pi and pick a `nanogpt` model from the model list. The extension adds every model in the NanoGPT catalog.
+
+Two commands change the behaviour:
+
+- `/nanogpt` opens the configuration menu. Use it to pick models, set suffixes and set service tiers.
+- `/nanogpt-fix-this` asks the model to diagnose the last failed turn. The extension moves the trigger to the end of your message.
 
 ## Configuration
 
@@ -28,26 +43,19 @@ The extension reads and writes the `nanogpt` key in `~/.pi/agent/settings.json`.
 | Key | Meaning |
 | --- | --- |
 | `defaultSuffix` | Routing suffix appended to every bare model id. |
-| `modelSuffixes` | Per-model routing suffix. |
+| `modelSuffixes` | Routing suffix for one model. |
 | `serviceTier` | Service tier for the request. One of `auto`, `flex`, `fast`, `priority`. |
-| `modelServiceTiers` | Per-model service tier. |
+| `modelServiceTiers` | Service tier for one model. |
 | `providerSuffixes` | Provider suffixes to try, in order. |
-| `modelProviderSuffixes` | Per-model provider suffix list. |
+| `modelProviderSuffixes` | Provider suffix list for one model. |
 | `deepseekCompat` | Rewrites DeepSeek reasoning efforts to the values the model accepts. |
 | `stopGuard` | Settings for the stop guard. See [Stop guard](#stop-guard). |
 
-## Commands
-
-- `/nanogpt` opens the configuration menu. Use it to pick models, set suffixes, and set service tiers.
-- `/nanogpt-fix-this` asks the model to diagnose the last failed turn. The extension moves the trigger to the end of the user message.
-
 ## Stop guard
 
-The stop guard continues a run that ends on plain text before the task is complete.
-It asks a decision model whether the stop was intended. An intended stop ends the run.
-An unintended stop requests one more turn.
+The stop guard continues a run that ends on plain text before the task is done. It asks a decision model whether the stop was intended. An intended stop ends the run. An unintended stop requests one more turn.
 
-The extension sends one POST to `https://api.nano-gpt.com/api/v1/decisions` for each text stop without `✅`. The call costs money. The guard fails closed: an error, a missing key, or a timeout ends the run.
+The extension sends one POST to `https://api.nano-gpt.com/api/v1/decisions` for each text stop without `✅`. Each call costs money. The guard fails closed: an error, a missing key or a timeout ends the run.
 
 ```json
 "stopGuard": {
@@ -79,12 +87,20 @@ The extension fetches `https://api.nano-gpt.com/api/v1/models?detailed=true` at 
 
 The refresh writes `.nanogpt-last-applied.json` in the agent directory. A settings signature in that file stops a repeated refresh.
 
-## Behavior notes
+## Behaviour notes
 
 1. The extension rewrites a `max_tokens` stop reason to `length`.
 2. The extension suppresses the tier-conflict warning after the first message.
 3. The extension deletes `service_tier` from a request when the model does not accept it.
 4. The image guard runs last. It keeps the newest image and replaces older images with text.
+
+## Uninstall
+
+```sh
+pi uninstall git:github.com/DecibillyJoel/pi-nanogpt
+```
+
+Then remove the `nanogpt` key from `~/.pi/agent/settings.json` if you no longer want the settings.
 
 ## Development
 
@@ -98,3 +114,7 @@ npm run typecheck
 ```
 
 `npm install` fetches the pi packages that `tsconfig.json` needs to resolve the types.
+
+## License
+
+MIT.
