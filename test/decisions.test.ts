@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choiceQuestion, noulQuestion, readAnswers, scoreQuestion } from "../extensions/nanogpt-tools/decisions.ts";
+import {
+  choiceQuestion,
+  noulQuestion,
+  rawAnswers,
+  readAnswers,
+  scoreQuestion,
+} from "../extensions/nanogpt-tools/decisions.ts";
 
 // The fixtures below are the live responses recorded from
 // POST https://nano-gpt.com/api/v1/decisions on 2026-12-01.
@@ -47,6 +53,15 @@ test("readAnswers reads the confidence of a choice answer", () => {
 
 test("readAnswers reads the value of a score answer", () => {
   assert.deepEqual(readAnswers(SCORE_RESPONSE, ["quality"]), { quality: 0.67 });
+});
+
+test("rawAnswers returns the chosen label and probabilities of a choice answer", () => {
+  assert.deepEqual(rawAnswers(CHOICE_RESPONSE), CHOICE_RESPONSE.answers);
+});
+
+test("rawAnswers returns an empty map when the response has no answers", () => {
+  assert.deepEqual(rawAnswers({}), {});
+  assert.deepEqual(rawAnswers(null), {});
 });
 
 test("readAnswers reads the probability of a noul answer", () => {

@@ -60,16 +60,25 @@ function answerNumber(answer: unknown): number | undefined {
 }
 
 /**
- * Read one number per named question from a decision response.
- * Throws `missing answer: <name>` when a question has no number.
+ * Read the raw answer object of every question from a decision response.
+ * The raw answer holds the chosen label of a choice question, and the
+ * probabilities and legend that `readAnswers` discards. Returns an empty
+ * map when the response has no answers.
  */
-export function readAnswers(response: unknown, names: string[]): Record<string, number> {
+export function rawAnswers(response: unknown): Record<string, unknown> {
 	const answers =
 		typeof response === "object" && response !== null
 			? (response as { answers?: unknown }).answers
 			: undefined;
-	const entries =
-		typeof answers === "object" && answers !== null ? (answers as Record<string, unknown>) : {};
+	return typeof answers === "object" && answers !== null ? (answers as Record<string, unknown>) : {};
+}
+
+/**
+ * Read one number per named question from a decision response.
+ * Throws `missing answer: <name>` when a question has no number.
+ */
+export function readAnswers(response: unknown, names: string[]): Record<string, number> {
+	const entries = rawAnswers(response);
 	const result: Record<string, number> = {};
 	for (const name of names) {
 		const value = answerNumber(entries[name]);
