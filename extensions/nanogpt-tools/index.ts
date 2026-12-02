@@ -23,7 +23,7 @@ const DECIDE_DESCRIPTION =
 	"Ask a NanoGPT decisions model for a typed answer to one or more named questions. " +
 	"Returns one number per question: a choice gives its confidence, a score gives its rubric value, " +
 	"and a noul gives its yes-or-no probability. The full raw answers are also returned, so a choice " +
-	"keeps its chosen label, probabilities and legend. " +
+	"keeps its chosen label and probabilities, and a score keeps its legend. " +
 	"Each question has a type and instructions. A choice needs a criteria object of label to description. " +
 	"A score needs an ordered criteria array of 2 to 10 rubric levels. A noul takes optional criteria.true " +
 	`and criteria.false descriptions. The default model is ${DEFAULT_DECISION_MODEL}.`;
@@ -44,15 +44,17 @@ export default function (pi: ExtensionAPI) {
 		}),
 		exposure: "deferred",
 		annotations: { openWorldHint: true },
-		async execute(_toolCallId, params) {
+		async execute(_toolCallId, params, signal) {
 			const route = ROUTE_SUGAR[params.path.trim()] ?? params.path;
 			const result = await requestJson(params.method, route, {
 				baseUrl: BASE_URL,
 				timeoutMs: REQUEST_TIMEOUT_MS,
 				body: params.body,
+				signal,
 			});
-			const text =
+			const body =
 				result === undefined ? "" : typeof result === "string" ? result : JSON.stringify(result, null, 2);
+			const text = body.trim() ? body : "(empty response body)";
 			return { content: [{ type: "text" as const, text }], details: {} };
 		},
 	});
@@ -73,12 +75,13 @@ export default function (pi: ExtensionAPI) {
 		}),
 		exposure: "deferred",
 		annotations: { openWorldHint: true },
-		async execute(_toolCallId, params) {
+		async execute(_toolCallId, params, signal) {
 			const model = params.model?.trim() || DEFAULT_DECISION_MODEL;
 			const response = await postJson<unknown>("/decisions", {
 				baseUrl: BASE_URL,
 				timeoutMs: REQUEST_TIMEOUT_MS,
 				body: { model, state: params.state, questions: params.questions },
+				signal,
 			});
 			const answers = readAnswers(response, Object.keys(params.questions));
 			const raw = rawAnswers(response);

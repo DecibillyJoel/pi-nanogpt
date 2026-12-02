@@ -4,12 +4,13 @@ A NanoGPT provider for the pi coding agent, plus an image guard that keeps reque
 
 ## What it does
 
-The package adds two extensions:
+The package adds three extensions:
 
 | Extension | Path | What it does |
 | --- | --- | --- |
 | NanoGPT catalog | `extensions/nanogpt-catalog/index.ts` | Registers the `nanogpt` provider, fetches the model catalog, applies routing suffixes and service tiers, and repairs stop reasons. |
 | Image guard | `extensions/nanogpt-catalog/image-guard.ts` | Drops or shrinks images before a request exceeds the NanoGPT byte cap. |
+| NanoGPT tools | `extensions/nanogpt-tools/index.ts` | Registers two tools. `nanogpt_request` calls a NanoGPT REST route with the configured API key. `decide` asks a decisions model for one number per named question and returns the raw answers too. |
 
 The catalog extension calls the image guard, so you install one path only.
 

@@ -25,6 +25,8 @@ export interface RequestOptions {
 	timeoutMs: number;
 	/** JSON body for a POST request. */
 	body?: unknown;
+	/** Cancel signal of the tool call. The request stops when this or the timeout fires. */
+	signal?: AbortSignal;
 }
 
 /** Read one environment variable without node types. */
@@ -64,6 +66,9 @@ export function resolveApiKey(): string | undefined {
 
 /** Send one request and return its JSON body. */
 export async function requestJson<T>(method: HttpMethod, path: string, options: RequestOptions): Promise<T> {
+	if (method === "GET" && options.body !== undefined) {
+		throw new Error('method "GET" cannot carry a body. Use "POST" or omit body.');
+	}
 	const key = resolveApiKey();
 	if (!key) {
 		throw new Error(`No ${KEY_NAME} found in the environment or ${API_ENV_PATH}.`);
@@ -77,11 +82,14 @@ export async function requestJson<T>(method: HttpMethod, path: string, options: 
 		method,
 		headers,
 		body: options.body === undefined ? undefined : JSON.stringify(options.body),
-		signal: AbortSignal.timeout(options.timeoutMs),
+		signal:
+			options.signal === undefined
+				? AbortSignal.timeout(options.timeoutMs)
+				: AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs)]),
 	});
 	const text = await response.text();
 	if (!response.ok) {
-		const reason = isRetryable(response.status) ? " (retryable)" : "";
+		const reason = isRetryable(response.status) ? " (temporary failure, not retried)" : "";
 		throw new Error(`NanoGPT ${method} ${path} failed with ${response.status}${reason}: ${text}`);
 	}
 	if (!text.trim()) return undefined as T;
