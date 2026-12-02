@@ -42,7 +42,6 @@ export default function (pi: ExtensionAPI) {
 			}),
 			body: Type.Optional(Type.Unknown({ description: "JSON body for a POST request." })),
 		}),
-		exposure: "deferred",
 		annotations: { openWorldHint: true },
 		async execute(_toolCallId, params, signal) {
 			const route = ROUTE_SUGAR[params.path.trim()] ?? params.path;
@@ -60,8 +59,8 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerTool({
-		name: "decide",
-		label: "Decide",
+		name: "nanogpt_decide",
+		label: "NanoGPT Decide",
 		description: DECIDE_DESCRIPTION,
 		parameters: Type.Object({
 			model: Type.Optional(
@@ -73,7 +72,6 @@ export default function (pi: ExtensionAPI) {
 					"Named questions. Each value has a type (choice, score or noul), instructions, and criteria.",
 			}),
 		}),
-		exposure: "deferred",
 		annotations: { openWorldHint: true },
 		async execute(_toolCallId, params, signal) {
 			const model = params.model?.trim() || DEFAULT_DECISION_MODEL;
