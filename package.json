@@ -1,7 +1,6 @@
 {
   "name": "pi-nanogpt",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "license": "MIT",
   "description": "NanoGPT provider for pi: catalog-backed models, routing-suffix configuration, diagnostic recovery, and the request-size image guard.",
   "type": "module",
@@ -14,6 +13,12 @@
     "pi-package",
     "nanogpt"
   ],
+  "pi": {
+    "extensions": [
+      "./extensions/nanogpt-catalog/index.ts",
+      "./extensions/nanogpt-tools/index.ts"
+    ]
+  },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "^1.6.0",
     "@earendil-works/pi-tui": "^1.6.0",

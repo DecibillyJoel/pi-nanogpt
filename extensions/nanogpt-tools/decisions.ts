@@ -51,17 +51,23 @@ function isAnswerValue(value: unknown): value is number | string {
 	return isNumber(value) || (typeof value === "string" && value.length > 0);
 }
 
+/** The question types this module reads. */
+const KNOWN_TYPES = new Set(["choice", "score", "noul"]);
+
 /**
  * Read the value that answers one question. A `score` and a `noul` answer
  * carry a number under the field named after the question type. A `choice`
- * answer carries its label as a string under `choice`. A missing typed field
- * falls back to the confidence.
+ * answer carries its label as a string under `choice`. A typed answer whose
+ * typed field is missing falls back to the confidence. An answer with no type,
+ * or with an unknown type, holds no value: a bare confidence is not an answer.
  */
 function answerValue(answer: unknown): number | string | undefined {
 	if (typeof answer !== "object" || answer === null) return undefined;
 	const fields = answer as Record<string, unknown>;
 	const typed = fields.type;
-	if (typeof typed === "string" && isAnswerValue(fields[typed])) return fields[typed] as number | string;
+	if (typeof typed !== "string" || !KNOWN_TYPES.has(typed)) return undefined;
+	const value = fields[typed];
+	if (isAnswerValue(value)) return value;
 	if (isNumber(fields.confidence)) return fields.confidence;
 	return undefined;
 }
@@ -77,6 +83,16 @@ export function rawAnswers(response: unknown): Record<string, unknown> {
 			? (response as { answers?: unknown }).answers
 			: undefined;
 	return typeof answers === "object" && answers !== null ? (answers as Record<string, unknown>) : {};
+}
+
+/**
+ * Read the names of the questions in a decision request. Throws when the map
+ * holds no question, so the caller sends no empty request.
+ */
+export function questionNames(questions: Record<string, unknown> | undefined): string[] {
+	const names = Object.keys(questions ?? {});
+	if (names.length === 0) throw new Error("questions must hold at least one named question.");
+	return names;
 }
 
 /**

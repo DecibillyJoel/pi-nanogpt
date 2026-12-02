@@ -5,7 +5,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { BASE_URL, DEFAULT_DECISION_MODEL, REQUEST_TIMEOUT_MS } from "./config.js";
-import { rawAnswers, readAnswers } from "./decisions.js";
+import { rawAnswers, readAnswers, questionNames } from "./decisions.js";
 import { postJson, requestJson } from "./http.js";
 
 /** Short names for the routes the agent asks for most often. */
@@ -23,7 +23,7 @@ const DECIDE_DESCRIPTION =
 	"Ask a NanoGPT decisions model for a typed answer to one or more named questions. " +
 	"Returns one value per question: a choice gives its chosen label, a score gives its rubric value, " +
 	"and a noul gives its yes-or-no probability. The full raw answers are also returned, so a choice " +
-	"keeps its probabilities, and a score keeps its legend. " +
+	"keeps its probabilities, and a score keeps its probabilities and legend. " +
 	"Each question has a type and instructions. A choice needs a criteria object of label to description. " +
 	"A score needs an ordered criteria array of 2 to 10 rubric levels. A noul takes optional criteria.true " +
 	`and criteria.false descriptions. The default model is ${DEFAULT_DECISION_MODEL}.`;
@@ -75,13 +75,14 @@ export default function (pi: ExtensionAPI) {
 		annotations: { openWorldHint: true },
 		async execute(_toolCallId, params, signal) {
 			const model = params.model?.trim() || DEFAULT_DECISION_MODEL;
+			const names = questionNames(params.questions as Record<string, unknown> | undefined);
 			const response = await postJson<unknown>("/decisions", {
 				baseUrl: BASE_URL,
 				timeoutMs: REQUEST_TIMEOUT_MS,
 				body: { model, state: params.state, questions: params.questions },
 				signal,
 			});
-			const answers = readAnswers(response, Object.keys(params.questions));
+			const answers = readAnswers(response, names);
 			const raw = rawAnswers(response);
 			return {
 				content: [{ type: "text" as const, text: JSON.stringify({ model, answers, rawAnswers: raw }, null, 2) }],

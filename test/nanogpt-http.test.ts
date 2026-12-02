@@ -39,7 +39,7 @@ test("requestJson stops the request when the tool signal aborts", async () => {
       signal: controller.signal,
     });
     controller.abort();
-    await assert.rejects(pending);
+    await assert.rejects(pending, { name: "AbortError" });
   } finally {
     server.closeAllConnections();
     server.close();

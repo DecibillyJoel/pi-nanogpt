@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   choiceQuestion,
   noulQuestion,
+  questionNames,
   rawAnswers,
   readAnswers,
   scoreQuestion,
@@ -61,7 +62,14 @@ test("readAnswers reads the value of a score answer", () => {
 });
 
 test("rawAnswers returns the chosen label and probabilities of a choice answer", () => {
-  assert.deepEqual(rawAnswers(CHOICE_RESPONSE), CHOICE_RESPONSE.answers);
+  assert.deepEqual(rawAnswers(CHOICE_RESPONSE), {
+    colour: {
+      type: "choice",
+      choice: "blue",
+      confidence: 0.26,
+      probabilities: { red: 0.37, blue: 0.63 },
+    },
+  });
 });
 
 test("rawAnswers returns an empty map when the response has no answers", () => {
@@ -80,6 +88,29 @@ test("readAnswers returns one value per named question", () => {
 
 test("readAnswers throws when a question is missing", () => {
   assert.throws(() => readAnswers({ answers: {} }, ["colour"]), /missing answer: colour/);
+});
+
+test("readAnswers ignores a confidence when the answer has no type", () => {
+  assert.throws(
+    () => readAnswers({ answers: { colour: { confidence: 0.26 } } }, ["colour"]),
+    /missing answer: colour/,
+  );
+});
+
+test("readAnswers ignores a confidence when the answer type is unknown", () => {
+  assert.throws(
+    () => readAnswers({ answers: { colour: { type: "rank", confidence: 0.26 } } }, ["colour"]),
+    /missing answer: colour/,
+  );
+});
+
+test("questionNames returns the names of a non-empty question map", () => {
+  assert.deepEqual(questionNames({ colour: {}, clear: {} }), ["colour", "clear"]);
+});
+
+test("questionNames throws when no question is given", () => {
+  assert.throws(() => questionNames({}), /at least one named question/);
+  assert.throws(() => questionNames(undefined), /at least one named question/);
 });
 
 test("readAnswers throws when the answer holds no value", () => {
