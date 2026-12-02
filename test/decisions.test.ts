@@ -47,8 +47,13 @@ const NOUL_RESPONSE = {
   usage: { input_tokens: 302, output_tokens: 20, estimated_cost: 0.000012684 },
 };
 
-test("readAnswers reads the confidence of a choice answer", () => {
-  assert.deepEqual(readAnswers(CHOICE_RESPONSE, ["colour"]), { colour: 0.26 });
+test("readAnswers reads the chosen label of a choice answer", () => {
+  assert.deepEqual(readAnswers(CHOICE_RESPONSE, ["colour"]), { colour: "blue" });
+});
+
+test("readAnswers falls back to the confidence when a choice has no label", () => {
+  const response = { answers: { colour: { type: "choice", confidence: 0.26 } } };
+  assert.deepEqual(readAnswers(response, ["colour"]), { colour: 0.26 });
 });
 
 test("readAnswers reads the value of a score answer", () => {
@@ -68,7 +73,7 @@ test("readAnswers reads the probability of a noul answer", () => {
   assert.deepEqual(readAnswers(NOUL_RESPONSE, ["sky"]), { sky: 0.94 });
 });
 
-test("readAnswers returns one number per named question", () => {
+test("readAnswers returns one value per named question", () => {
   const response = { answers: { ...NOUL_RESPONSE.answers, ...SCORE_RESPONSE.answers } };
   assert.deepEqual(readAnswers(response, ["sky", "quality"]), { sky: 0.94, quality: 0.67 });
 });
@@ -77,8 +82,8 @@ test("readAnswers throws when a question is missing", () => {
   assert.throws(() => readAnswers({ answers: {} }, ["colour"]), /missing answer: colour/);
 });
 
-test("readAnswers throws when the answer holds no number", () => {
-  assert.throws(() => readAnswers({ answers: { colour: { type: "choice", choice: "blue" } } }, ["colour"]), /missing answer: colour/);
+test("readAnswers throws when the answer holds no value", () => {
+  assert.throws(() => readAnswers({ answers: { colour: { type: "choice" } } }, ["colour"]), /missing answer: colour/);
 });
 
 test("readAnswers throws when the response has no answers", () => {

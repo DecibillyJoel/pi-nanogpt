@@ -21,9 +21,9 @@ const DESCRIPTION =
 
 const DECIDE_DESCRIPTION =
 	"Ask a NanoGPT decisions model for a typed answer to one or more named questions. " +
-	"Returns one number per question: a choice gives its confidence, a score gives its rubric value, " +
+	"Returns one value per question: a choice gives its chosen label, a score gives its rubric value, " +
 	"and a noul gives its yes-or-no probability. The full raw answers are also returned, so a choice " +
-	"keeps its chosen label and probabilities, and a score keeps its legend. " +
+	"keeps its probabilities, and a score keeps its legend. " +
 	"Each question has a type and instructions. A choice needs a criteria object of label to description. " +
 	"A score needs an ordered criteria array of 2 to 10 rubric levels. A noul takes optional criteria.true " +
 	`and criteria.false descriptions. The default model is ${DEFAULT_DECISION_MODEL}.`;

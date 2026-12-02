@@ -1,7 +1,8 @@
 /**
  * Typed decisions for the NanoGPT tools. A decision request carries a state
  * and one or more named questions. Each question has a type: `choice`,
- * `score` or `noul`. The answer to each question holds one number.
+ * `score` or `noul`. A `choice` answer holds the chosen label. A `score` and
+ * a `noul` answer hold a number.
  *
  * The module imports no other file on purpose: `node --test` loads this file
  * by stripping types, and it cannot follow the `.js` specifiers that
@@ -45,25 +46,30 @@ function isNumber(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value);
 }
 
+/** True when a value answers a question: a finite number or a non-empty string. */
+function isAnswerValue(value: unknown): value is number | string {
+	return isNumber(value) || (typeof value === "string" && value.length > 0);
+}
+
 /**
- * Read the number that answers one question. A `score` and a `noul` answer
- * carry it under the field named after the question type. A `choice` answer
- * carries only a confidence, so that field answers the question.
+ * Read the value that answers one question. A `score` and a `noul` answer
+ * carry a number under the field named after the question type. A `choice`
+ * answer carries its label as a string under `choice`. A missing typed field
+ * falls back to the confidence.
  */
-function answerNumber(answer: unknown): number | undefined {
+function answerValue(answer: unknown): number | string | undefined {
 	if (typeof answer !== "object" || answer === null) return undefined;
 	const fields = answer as Record<string, unknown>;
 	const typed = fields.type;
-	if (typeof typed === "string" && isNumber(fields[typed])) return fields[typed] as number;
+	if (typeof typed === "string" && isAnswerValue(fields[typed])) return fields[typed] as number | string;
 	if (isNumber(fields.confidence)) return fields.confidence;
 	return undefined;
 }
 
 /**
  * Read the raw answer object of every question from a decision response.
- * The raw answer holds the chosen label of a choice question, and the
- * probabilities and legend that `readAnswers` discards. Returns an empty
- * map when the response has no answers.
+ * The raw answer holds the probabilities and the legend that `readAnswers`
+ * discards. Returns an empty map when the response has no answers.
  */
 export function rawAnswers(response: unknown): Record<string, unknown> {
 	const answers =
@@ -74,14 +80,15 @@ export function rawAnswers(response: unknown): Record<string, unknown> {
 }
 
 /**
- * Read one number per named question from a decision response.
- * Throws `missing answer: <name>` when a question has no number.
+ * Read one value per named question from a decision response. A choice gives
+ * its chosen label, and a score and a noul give a number.
+ * Throws `missing answer: <name>` when a question has no value.
  */
-export function readAnswers(response: unknown, names: string[]): Record<string, number> {
+export function readAnswers(response: unknown, names: string[]): Record<string, number | string> {
 	const entries = rawAnswers(response);
-	const result: Record<string, number> = {};
+	const result: Record<string, number | string> = {};
 	for (const name of names) {
-		const value = answerNumber(entries[name]);
+		const value = answerValue(entries[name]);
 		if (value === undefined) throw new Error(`missing answer: ${name}`);
 		result[name] = value;
 	}
