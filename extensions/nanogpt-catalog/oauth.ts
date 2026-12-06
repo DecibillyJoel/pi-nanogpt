@@ -32,7 +32,9 @@ const REVOKE_URL = "https://nano-gpt.com/oauth/revoke";
 
 /** NanoGPT enforces these server-side. A client cannot widen them. */
 const SCOPES = "models.read api.use";
-const CLIENT_NAME = "pi-nanogpt";
+// Self-service client registration rejects any client_name containing the
+// NanoGPT brand, so the label must not name the provider.
+const CLIENT_NAME = "remote-pi";
 const CLIENT_PATH = join(AGENT_DIR, "nanogpt-oauth-client.json");
 
 /**
