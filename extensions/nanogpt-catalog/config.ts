@@ -29,6 +29,48 @@ export const DEFAULT_IMAGE_RESIZE = {
 	jpegQuality: 80,
 } as const;
 
+/** NanoGPT's OpenAI-compatible base. The catalog URL shares this host. */
+export const PROVIDER_BASE_URL = "https://api.nano-gpt.com/api/v1";
+export const PROVIDER_API = "openai-responses" as const;
+
+/**
+ * Models offered before the catalog has been fetched. The provider no longer
+ * reads a `models.json` entry, so without a seed the list is empty until the
+ * first `refreshModels` completes. These three mirror what that entry carried.
+ */
+export const SEED_MODELS: ProviderModelConfig[] = [
+	{
+		id: "z-ai/glm-5.3-flash",
+		name: "GLM 5.3 Flash",
+		reasoning: true,
+		input: ["text", "image"],
+		inputLimits: { images: { resize: { ...DEFAULT_IMAGE_RESIZE } } },
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		cost: { input: 0.075, output: 0.25, cacheRead: 0.015, cacheWrite: 0 },
+	},
+	{
+		id: "meta/muse-spark-1.3",
+		name: "Muse Spark 1.3",
+		reasoning: true,
+		input: ["text", "image"],
+		inputLimits: { images: { resize: { ...DEFAULT_IMAGE_RESIZE } } },
+		contextWindow: 1_048_576,
+		maxTokens: 8_192,
+		cost: { input: 1.25, output: 4.25, cacheRead: 0.15, cacheWrite: 0 },
+	},
+	{
+		id: "deepseek/deepseek-v4.1-flash",
+		name: "DeepSeek V4.1 Flash",
+		reasoning: true,
+		input: ["text", "image"],
+		inputLimits: { images: { resize: { ...DEFAULT_IMAGE_RESIZE } } },
+		contextWindow: 1_048_576,
+		maxTokens: 384_000,
+		cost: { input: 0.1, output: 0.4, cacheRead: 0.003, cacheWrite: 0 },
+	},
+];
+
 /** Measured NanoGPT /v1/responses whole-request cap: 4,490,000 passes, 4,500,000 returns 413. */
 export const PROVIDER_MAX_REQUEST_BYTES = 4_500_000;
 /** Reserve room for JSON framing, the system prompt, tool schemas, and UTF-8 expansion. */

@@ -2,15 +2,18 @@
  * HTTP helpers for the NanoGPT tools. Every export here is side-effect free,
  * so the test runner can load this module without an extension host.
  *
- * The module imports no other file on purpose: `node --test` loads this file
- * by stripping types, and it cannot follow the `.js` specifiers that
- * `tsconfig.json` requires for the other modules. The caller passes the base
- * URL and the timeout from `config.ts`.
+ * The module imports no other file of this package on purpose: `node --test`
+ * loads this file by stripping types, and it cannot follow the `.js` specifiers
+ * that `tsconfig.json` requires for the other modules. The caller passes the base
+ * URL and the timeout from `config.ts`. The one package import below is a bare
+ * specifier, which node resolves normally.
  */
+import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+const PROVIDER_ID = "nanogpt";
 const KEY_NAME = "NANOGPT_API_KEY";
 const API_ENV_PATH = join(homedir(), ".pi", "agent", "api.env");
 
@@ -47,8 +50,22 @@ export function isRetryable(status: number): boolean {
 	return status === 429 || (status >= 500 && status <= 599);
 }
 
-/** Read the API key from the environment, then from `~/.pi/agent/api.env`. */
+/** Read the key pi stored for this provider, from `~/.pi/agent/auth.json`. */
+function storedApiKey(): string | undefined {
+	try {
+		const credential = readStoredCredential(PROVIDER_ID);
+		if (!credential) return undefined;
+		const value = credential.type === "api_key" ? credential.key : credential.access;
+		return typeof value === "string" && value.trim() ? value.trim() : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Read the stored credential, then the environment, then `~/.pi/agent/api.env`. */
 export function resolveApiKey(): string | undefined {
+	const stored = storedApiKey();
+	if (stored) return stored;
 	const direct = envValue(KEY_NAME)?.trim();
 	if (direct) return direct;
 	try {
@@ -71,7 +88,9 @@ export async function requestJson<T>(method: HttpMethod, path: string, options: 
 	}
 	const key = resolveApiKey();
 	if (!key) {
-		throw new Error(`No ${KEY_NAME} found in the environment or ${API_ENV_PATH}.`);
+		throw new Error(
+			`No NanoGPT credential. Run "pi auth login nanogpt", or set ${KEY_NAME} in the environment or ${API_ENV_PATH}.`,
+		);
 	}
 	const headers: Record<string, string> = {
 		authorization: `Bearer ${key}`,

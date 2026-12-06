@@ -20,7 +20,10 @@ import {
 	canonicalModelId,
 	getOverlayExactPatterns,
 	PROVIDER,
+	PROVIDER_API,
+	PROVIDER_BASE_URL,
 	ROUTING_SUFFIXES,
+	SEED_MODELS,
 	SERVICE_TIERS,
 	SETTINGS_PATH,
 	anchorEnabledModels,
@@ -53,6 +56,7 @@ import {
 	type SessionEntryLike,
 } from "./fix-this.js";
 import registerImageGuard from "./image-guard.js";
+import { NANOGPT_OAUTH } from "./oauth.js";
 import { clampContinuationLimit } from "./stop-gate.js";
 import registerStopGuard from "./stop-guard.js";
 import {
@@ -249,6 +253,14 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerProvider(PROVIDER, {
+		// OAuth only. NanoGPT's access token is an ordinary `sk-nano-...` API key
+		// scoped server-side, so there is no apiKey here and none in models.json:
+		// `composeApiKeyAuth` returns undefined only when no rawKey resolves, and
+		// that is what makes the OAuth auth the single registered method.
+		oauth: NANOGPT_OAUTH,
+		baseUrl: PROVIDER_BASE_URL,
+		api: PROVIDER_API,
+		models: SEED_MODELS,
 		refreshModels: async (context) => {
 			const [overlay, config] = await Promise.all([loadModelsJsonOverlay(), loadConfig()]);
 

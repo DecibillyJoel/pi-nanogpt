@@ -3,6 +3,7 @@
  * unfinished, ask Jev once and continue the run inside the same turn.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AGENT_DIR, loadConfig } from "./config.js";
@@ -42,8 +43,22 @@ function envValue(name: string): string | undefined {
 	return env?.[name];
 }
 
-/** Read the API key from the environment, then from `~/.pi/agent/api.env`. */
+/** Read the key pi stored for this provider, from `~/.pi/agent/auth.json`. */
+function storedApiKey(): string | undefined {
+	try {
+		const credential = readStoredCredential("nanogpt");
+		if (!credential) return undefined;
+		const value = credential.type === "api_key" ? credential.key : credential.access;
+		return typeof value === "string" && value.trim() ? value.trim() : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Read the stored credential, then the environment, then `~/.pi/agent/api.env`. */
 export async function resolveApiKey(): Promise<string | undefined> {
+	const stored = storedApiKey();
+	if (stored) return stored;
 	const direct = envValue(KEY_NAME)?.trim();
 	if (direct) return direct;
 	try {
@@ -107,7 +122,10 @@ export default function registerStopGuard(pi: ExtensionAPI): void {
 		if (!gate.judge) return;
 		const key = await resolveApiKey();
 		if (!key) {
-			warnOnce(ctx, "Stop guard is idle: no NANOGPT_API_KEY in the environment or ~/.pi/agent/api.env.");
+			warnOnce(
+				ctx,
+				'Stop guard is idle: no NanoGPT credential. Run "pi auth login nanogpt", or set NANOGPT_API_KEY in the environment or ~/.pi/agent/api.env.',
+			);
 			return;
 		}
 		const probability = await judgeStop(gate.text, key, config.stopGuard.model);
