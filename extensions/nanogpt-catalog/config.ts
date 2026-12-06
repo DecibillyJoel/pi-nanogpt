@@ -2,15 +2,22 @@
  * Settings file, catalog config shape, suffix/tier parsing, and enabledModels
  * anchoring. This is the leaf module: it imports no other module here.
  */
-import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_MAX_CONTINUATIONS, clampContinuationLimit } from "./stop-gate.js";
 
 export const PROVIDER = "nanogpt";
 export const CATALOG_URL = "https://api.nano-gpt.com/api/v1/models?detailed=true";
-export const AGENT_DIR = join(homedir(), ".pi", "agent");
+/**
+ * pi resolves the agent directory from `PI_CODING_AGENT_DIR`, which `--agent-dir`
+ * sets. It is not always `$HOME/.pi/agent`: the container runs with
+ * `HOME=/data/home` and `PI_CODING_AGENT_DIR=/data/home/.pi`. A path built from
+ * `homedir()` therefore points at a directory that does not exist there, and
+ * every file this extension owns lands in the wrong place. Extensions load after
+ * main() applies the flag, so reading it here is safe.
+ */
+export const AGENT_DIR = getAgentDir();
 export const SETTINGS_PATH = join(AGENT_DIR, "settings.json");
 export const LEGACY_CONFIG_PATH = join(AGENT_DIR, "nanogpt-catalog.json");
 
