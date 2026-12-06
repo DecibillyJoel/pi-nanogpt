@@ -46,6 +46,7 @@ const KEY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const LISTEN_HOST = "127.0.0.1";
 const LISTEN_PORT = 8787;
 const CALLBACK_PATH = "/nanogpt/callback";
+const LOGIN_PATH = "/nanogpt/login";
 const DEFAULT_REDIRECT_URI = `http://${LISTEN_HOST}:${LISTEN_PORT}${CALLBACK_PATH}`;
 const LOGIN_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -172,10 +173,19 @@ function respond(res: ServerResponse, status: number, message: string): void {
 function waitForCode(
 	state: string,
 	callbacks: LoginCallbacks,
+	authorizeUrl: string,
 ): Promise<{ code: string; close: () => void }> {
 	return new Promise((resolve, reject) => {
 		const server = createServer((req, res) => {
 			const url = new URL(req.url ?? "/", `http://${LISTEN_HOST}:${LISTEN_PORT}`);
+			if (url.pathname === LOGIN_PATH) {
+				// The authorize URL wraps past the terminal width, so it cannot be
+				// read or copied out of a TUI. Serve it as a redirect instead: a
+				// short link is all the user has to type.
+				res.writeHead(302, { location: authorizeUrl });
+				res.end();
+				return;
+			}
 			if (url.pathname !== CALLBACK_PATH) {
 				respond(res, 404, "Not found.");
 				return;
@@ -284,6 +294,9 @@ function codeFromInput(raw: string): string {
 
 export async function loginNanoGpt(callbacks: LoginCallbacks): Promise<NanogptCredentials> {
 	const redirect = redirectUri();
+	const shortUrl = redirect.endsWith(CALLBACK_PATH)
+		? redirect.slice(0, -CALLBACK_PATH.length) + LOGIN_PATH
+		: redirect;
 	const clientId = await ensureClient(redirect, callbacks.signal);
 	const { verifier, challenge } = pkcePair();
 	const state = base64url(randomBytes(16));
@@ -297,16 +310,19 @@ export async function loginNanoGpt(callbacks: LoginCallbacks): Promise<NanogptCr
 	authorize.searchParams.set("code_challenge", challenge);
 	authorize.searchParams.set("code_challenge_method", "S256");
 
+	const authorizeUrl = authorize.toString();
+
 	callbacks.onAuth({
-		url: authorize.toString(),
+		url: authorizeUrl,
 		instructions:
 			"Open the URL and approve access. The consent screen sets the spend limit. " +
-			"Leave the key expiry unset: the key does not expire unless you give it one.",
+			"Leave the key expiry unset: the key does not expire unless you give it one. " +
+			`While this login waits, ${shortUrl} redirects to it.`,
 	});
 
 	let code: string;
 	try {
-		const result = await waitForCode(state, callbacks);
+		const result = await waitForCode(state, callbacks, authorizeUrl);
 		code = result.code;
 	} catch (error) {
 		// The listener could not bind, or nothing arrived. Fall back to a paste.
