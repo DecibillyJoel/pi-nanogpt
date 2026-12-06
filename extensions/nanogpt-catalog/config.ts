@@ -3,6 +3,7 @@
  * anchoring. This is the leaf module: it imports no other module here.
  */
 import { getAgentDir, type ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_MAX_CONTINUATIONS, clampContinuationLimit } from "./stop-gate.js";
@@ -77,6 +78,51 @@ export const SEED_MODELS: ProviderModelConfig[] = [
 		cost: { input: 0.1, output: 0.4, cacheRead: 0.003, cacheWrite: 0 },
 	},
 ];
+
+/** The catalog `refreshModels` persists, keyed by provider id. */
+export const MODELS_STORE_PATH = join(AGENT_DIR, "models-store.json");
+
+/**
+ * The persisted catalog, read synchronously so it can seed the registration.
+ * Every entry is already `ProviderModelConfig`-shaped, so it is passed through.
+ * Anything malformed is dropped rather than failing the whole load: a partly
+ * broken store must not cost the provider its model list.
+ */
+function readPersistedModels(): ProviderModelConfig[] {
+	try {
+		const parsed = JSON.parse(readFileSync(MODELS_STORE_PATH, "utf8")) as {
+			nanogpt?: { models?: unknown };
+		};
+		const models = parsed?.nanogpt?.models;
+		if (!Array.isArray(models)) return [];
+		const seen = new Set<string>();
+		const out: ProviderModelConfig[] = [];
+		for (const entry of models) {
+			if (entry === null || typeof entry !== "object") continue;
+			const id = (entry as { id?: unknown }).id;
+			if (typeof id !== "string" || id === "" || seen.has(id)) continue;
+			seen.add(id);
+			out.push(entry as ProviderModelConfig);
+		}
+		return out;
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * What the provider registers. The persisted catalog wins when it holds at
+ * least one model; otherwise the three fallbacks keep the provider usable.
+ *
+ * This matters on a web host. PI WEB fixes the provider baseline when its
+ * session daemon starts and cannot rebuild it later, so registering only the
+ * three fallbacks leaves every other model unselectable in the UI until the
+ * daemon restarts with a fuller list.
+ */
+export const PROVIDER_MODELS: ProviderModelConfig[] = (() => {
+	const persisted = readPersistedModels();
+	return persisted.length > 0 ? persisted : SEED_MODELS;
+})();
 
 /** Measured NanoGPT /v1/responses whole-request cap: 4,490,000 passes, 4,500,000 returns 413. */
 export const PROVIDER_MAX_REQUEST_BYTES = 4_500_000;

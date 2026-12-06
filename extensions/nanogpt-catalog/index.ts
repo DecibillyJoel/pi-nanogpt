@@ -22,8 +22,8 @@ import {
 	PROVIDER,
 	PROVIDER_API,
 	PROVIDER_BASE_URL,
+	PROVIDER_MODELS,
 	ROUTING_SUFFIXES,
-	SEED_MODELS,
 	SERVICE_TIERS,
 	SETTINGS_PATH,
 	anchorEnabledModels,
@@ -260,7 +260,7 @@ export default function (pi: ExtensionAPI) {
 		oauth: NANOGPT_OAUTH,
 		baseUrl: PROVIDER_BASE_URL,
 		api: PROVIDER_API,
-		models: SEED_MODELS,
+		models: PROVIDER_MODELS,
 		refreshModels: async (context) => {
 			const [overlay, config] = await Promise.all([loadModelsJsonOverlay(), loadConfig()]);
 
