@@ -44,6 +44,10 @@ const CLIENT_PATH = join(AGENT_DIR, "nanogpt-oauth-client.json");
 const KEY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 const LISTEN_HOST = "127.0.0.1";
+// Default redirect URI host stays loopback whatever the bind address is, because
+// the browser must reach a name it can resolve. `NANOGPT_OAUTH_REDIRECT_URI`
+// overrides it in the container, where the callback arrives through the tunnel.
+const LISTEN_BIND = process.env.NANOGPT_OAUTH_LISTEN_HOST ?? LISTEN_HOST;
 const LISTEN_PORT = 8787;
 const CALLBACK_PATH = "/nanogpt/callback";
 const LOGIN_PATH = "/nanogpt/login";
@@ -239,7 +243,7 @@ function waitForCode(
 				),
 			);
 		});
-		server.listen(LISTEN_PORT, LISTEN_HOST);
+		server.listen(LISTEN_PORT, LISTEN_BIND);
 	});
 }
 
