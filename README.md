@@ -1,3 +1,5 @@
+> **Unmaintained:** I no longer use NanoGPT and will not maintain this package or accept updates.
+
 # pi-nanogpt
 
 A NanoGPT provider for the pi coding agent, plus an image guard that keeps requests under the NanoGPT byte limit.
